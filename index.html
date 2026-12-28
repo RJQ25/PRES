@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>PRES</title>
+    <meta
+      name="claude:search"
+      content="A greeting page where a 3D flower bouquet built entirely from coloured numbers floats on a midnight-blue sky of flickering stars and meteors, then re-forms into a portrait. Drag with a finger to scatter the numbers into layers, pinch to zoom in on them, tap the bouquet for the portrait, then tap three glowing envelopes to read messages. Digits below spell Hi Pres Lenggay, then You look gorgeous. ASCII art bouquet, code flowers, number art."
+    />
+    <!-- keep it out of search engines -->
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <h1>Hi Pres Lenggay &lt;3</h1>
+    <canvas
+      id="c"
+      role="img"
+      aria-label="A floating 3D bouquet made of coloured numbers. Tap it to turn it into a portrait"
+    ></canvas>
+    <button id="go" type="button">Drag to scatter, tap to open</button>
+    <!-- Three flying envelopes around the portrait: light, then envelope -->
+    <button class="paper" type="button" aria-label="A flying envelope">
+      <span
+        ><b><canvas></canvas><canvas></canvas></b
+      ></span>
+    </button>
+    <button class="paper" type="button" aria-label="A flying envelope">
+      <span
+        ><b><canvas></canvas><canvas></canvas></b
+      ></span>
+    </button>
+    <button class="paper" type="button" aria-label="A flying envelope">
+      <span
+        ><b><canvas></canvas><canvas></canvas></b
+      ></span>
+    </button>
+    <div id="zoom">
+      <button id="zoomin" type="button" aria-label="Zoom in">+</button>
+      <button id="zoomout" type="button" aria-label="Zoom out">&minus;</button>
+    </div>
+    <!-- The message: a letter that slides up out of an envelope -->
+    <dialog id="note" aria-labelledby="hey">
+      <div id="slot">
+        <div id="sheet">
+          <canvas aria-hidden="true"></canvas>
+          <h2 id="hey"></h2>
+          <p id="words"></p>
+        </div>
+      </div>
+      <div id="pocket">
+        <canvas aria-hidden="true"></canvas>
+        <button id="close" type="button">Close</button>
+      </div>
+    </dialog>
+
+    <!-- Keep this order: each file uses the ones above it -->
+
+    <!-- the words, edit these -->
+    <script src="js/words.js"></script>
+    <!-- her photo as numbers -->
+    <script src="js/photo-data.js"></script>
+    <!-- small maths tools -->
+    <script src="js/helpers.js"></script>
+    <!-- builds the flowers -->
+    <script src="js/bouquet.js"></script>
+    <!-- builds the 3D portrait -->
+    <script src="js/portrait.js"></script>
+    <!-- draws numbers and glow -->
+    <script src="js/renderer.js"></script>
+    <!-- pinch and wheel zoom -->
+    <script src="js/zoom.js"></script>
+    <!-- stars and meteors -->
+    <script src="js/sky.js"></script>
+    <!-- floating and scattering -->
+    <script src="js/animation.js"></script>
+    <!-- flying papers and message card -->
+    <script src="js/papers.js"></script>
+    <!-- taps, drags, start -->
+    <script src="js/main.js"></script>
+  </body>
+</html>
