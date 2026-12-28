@@ -2,16 +2,9 @@
 
 const cv = document.getElementById("c"),
   gl = cv.getContext("webgl", { antialias: false, alpha: false });
-const DIG = "-/=1%73#80|o+"; // first ten run dim to bright
-// characters for each material, dim to bright (positions in DIG)
-const SET = [
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
-  [3, 11, 6, 8, 8, 9, 9, 9, 9, 9],
-  [10, 10, 10, 10, 10, 10, 10, 10, 10, 10],
-  [1, 1, 4, 4, 4, 7, 7, 8, 8, 9],
-  [0, 0, 0, 1, 1, 2, 2, 4, 2, 0],
-  [6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
-];
+const DIG = "-/=1%73#80|o+24569"; // all the characters; the first ten run dim to bright
+const EMPTY = 255; // marks a cell with nothing in it
+const NUMBERS = [..."0123456789"].map((n) => DIG.indexOf(n)); // the flowers: every digit, mixed
 const sh = (t, s) => {
   const o = gl.createShader(t);
   gl.shaderSource(o, s);
@@ -34,7 +27,7 @@ void main(){
   vec2 shake=wob*cell*vec2(sin(p.x*12.9+p.y*4.1+time),cos(p.x*7.3-p.y*9.7+time*.8));
   vec2 lo=floor(p*cell+off+shake),hi=floor((p+1.)*cell+off+shake);
   box=vec4(lo,hi);
-  gl_Position=d>12.5?vec4(2.,2.,2.,1.):vec4((lo+hi)/res-1.,0.,1.);
+  gl_Position=d>200.?vec4(2.,2.,2.,1.):vec4((lo+hi)/res-1.,0.,1.);
   gl_PointSize=max(hi.x-lo.x,hi.y-lo.y)+2.;
 }`,
   ),
@@ -52,7 +45,7 @@ varying vec3 k;varying float d;varying vec4 box;uniform sampler2D t;uniform floa
 void main(){
   vec2 q=(gl_FragCoord.xy-box.xy)/(box.zw-box.xy);
   if(q.x<0.||q.y<0.||q.x>=1.||q.y>=1.)discard;
-  float a=texture2D(t,vec2((q.x+d)/13.,q.y)).r;
+  float a=texture2D(t,vec2((q.x+d)/18.,q.y)).r;
   gl_FragColor=vec4(k*(b+(1.-b)*a),1.);
 }`,
   ),
@@ -65,10 +58,11 @@ gl.attachShader(
   sh(
     gl.VERTEX_SHADER,
     `precision highp float;
-attribute vec2 p;uniform vec2 full;uniform vec2 screen;uniform vec2 centre;uniform vec4 move;varying vec2 u;
+attribute vec2 p;uniform vec2 full;uniform vec2 screen;uniform vec2 centre;uniform vec4 move;uniform vec3 zoom;uniform vec2 area;varying vec2 u;varying vec2 e;
 void main(){
   u=p*.5+.5;
   vec2 a=u*full-(full-screen)*.5-centre;
+  e=((a+centre)-zoom.xy*screen)/zoom.z/area;
   float w=1.-a.x*sin(move.w)/1100.;
   a=vec2(a.x*cos(move.w),a.y)/w;
   a=vec2(a.x*cos(move.z)-a.y*sin(move.z),a.x*sin(move.z)+a.y*cos(move.z))+centre+move.xy;
@@ -80,7 +74,17 @@ gl.attachShader(
   ps,
   sh(
     gl.FRAGMENT_SHADER,
-    `precision mediump float;varying vec2 u;uniform sampler2D t;void main(){gl_FragColor=vec4(texture2D(t,u).rgb,1.);}`,
+    `precision mediump float;varying vec2 u;varying vec2 e;uniform sampler2D t;uniform sampler2D outline;uniform float round;uniform vec3 rim;
+void main(){
+  vec3 k=texture2D(t,u).rgb;
+  if(round>0.){
+    vec4 o=texture2D(outline,e); // r = close to the outline, g = further around it
+    k*=mix(1.,smoothstep(.34,.74,o.r),round);
+    float near=4.*o.r*(1.-o.r),far=4.*o.g*(1.-o.g);
+    k+=rim*round*(near*near*.3+far*.55);
+  }
+  gl_FragColor=vec4(k,1.);
+}`,
   ),
 );
 gl.bindAttribLocation(ps, 0, "p");
@@ -116,7 +120,8 @@ const useInputs = (...list) => {
 };
 gl.enable(gl.BLEND);
 gl.blendFunc(gl.ONE, gl.ONE);
-let Base, // the finished picture, reused while nothing moves
+let soft, // colours eased from frame to frame
+  Base, // the finished picture, reused while nothing moves
   settled = false,
   settledAt = 0,
   shownText = null,
@@ -161,6 +166,7 @@ const grid = (w) => {
     cb: gl.createBuffer(),
     tex: gl.createTexture(),
     light: gl.createTexture(),
+    edge: gl.createTexture(),
     gw: Math.ceil(W / 9),
     gh: Math.ceil(H / 9),
   };
@@ -181,6 +187,10 @@ const grid = (w) => {
   gl.bindFramebuffer(gl.FRAMEBUFFER, o.frame);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.picture, 0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  o.shape = new Float32Array(o.n); // which cells are filled, eased over time
+  o.e1 = new Float32Array(o.n);
+  o.e2 = new Float32Array(o.n);
+  o.e8 = new Uint8Array(o.n * 4);
   o.ga = new Float32Array(o.gw * o.gh * 3);
   o.gb = new Float32Array(o.gw * o.gh * 3);
   o.g8 = new Uint8Array(o.gw * o.gh * 3);
@@ -195,6 +205,7 @@ const toss = (o) => {
     gl.deleteBuffer(o.cb);
     gl.deleteTexture(o.tex);
     gl.deleteTexture(o.light);
+    gl.deleteTexture(o.edge);
     gl.deleteTexture(o.picture);
     gl.deleteFramebuffer(o.frame);
   }
@@ -208,7 +219,7 @@ function blurLight(o) {
   const e = (o.w * o.h) / (((W / gw) * H) / gh);
   for (let i = 0; i < o.n; i++) {
     const j = i * 4;
-    if (o.Q[j + 3] > 12) continue;
+    if (o.Q[j + 3] == EMPTY) continue;
     const x = min(gw - 1, floor((((i % o.C) + 0.5) * o.w * gw) / W)),
       y = min(gh - 1, floor(((floor(i / o.C) + 0.5) * o.h * gh) / H)),
       q = (y * gw + x) * 3;
@@ -231,6 +242,39 @@ function blurLight(o) {
   gl.bindTexture(gl.TEXTURE_2D, o.light);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gw, gh, 0, gl.RGB, gl.UNSIGNED_BYTE, g8);
+  for (const [k, v] of [
+    [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+    [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+    [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+  ])
+    gl.texParameteri(gl.TEXTURE_2D, k, v);
+}
+// The portrait's outline as a soft shape, so its edge is a smooth glowing curve instead of steps
+const RIM = [0.32, 0.2, 0.27]; // colour and strength of the glow on her outline
+function traceOutline(o, ease) {
+  const { C, R, n, shape, e8 } = o;
+  let a = o.e1,
+    b = o.e2;
+  for (let i = 0; i < n; i++) a[i] = shape[i] += ((Z[i] > -1e8 ? 1 : 0) - shape[i]) * ease;
+  const blur = (across, down) => {
+    for (let k = 0; k < across + down; k++) {
+      for (let y = 0; y < R; y++)
+        for (let x = 0; x < C; x++) {
+          const i = y * C + x,
+            before = k < across ? (x ? i - 1 : i) : y ? i - C : i,
+            after = k < across ? (x < C - 1 ? i + 1 : i) : y < R - 1 ? i + C : i;
+          b[i] = (a[before] + 2 * a[i] + a[after]) / 4;
+        }
+      [a, b] = [b, a];
+    }
+  };
+  blur(4, 2);
+  for (let i = 0; i < n; i++) e8[i * 4] = a[i] * 255;
+  blur(12, 5);
+  for (let i = 0; i < n; i++) e8[i * 4 + 1] = a[i] * 255;
+  gl.bindTexture(gl.TEXTURE_2D, o.edge);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, C, R, 0, gl.RGBA, gl.UNSIGNED_BYTE, e8);
   for (const [k, v] of [
     [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
     [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
@@ -282,7 +326,7 @@ function renderSheet(o, back, wob) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, cv.width, cv.height);
 }
-function drawSheet(o, move, cy) {
+function drawSheet(o, move, cy, round, glow) {
   const S = (n) => gl.getUniformLocation(ps, n);
   gl.useProgram(ps);
   gl.bindTexture(gl.TEXTURE_2D, o.picture);
@@ -290,6 +334,14 @@ function drawSheet(o, move, cy) {
   gl.uniform2f(S("screen"), W, H);
   gl.uniform2f(S("centre"), W / 2, cy);
   gl.uniform4f(S("move"), ...move);
+  gl.uniform3f(S("zoom"), view.x, view.y, view.z);
+  gl.uniform2f(S("area"), o.C * o.w, o.R * o.h);
+  gl.uniform1f(S("round"), round);
+  gl.uniform3f(S("rim"), ...RIM.map((c) => c * glow));
+  gl.uniform1i(S("outline"), 1);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, o.edge);
+  gl.activeTexture(gl.TEXTURE0);
   gl.bindBuffer(gl.ARRAY_BUFFER, quad);
   useInputs(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -301,7 +353,7 @@ function atlas(tex, cw, ch) {
     x = a.getContext("2d"),
     gw = max(4, Math.round(cw * dpr * big)),
     gh = max(6, Math.round(ch * dpr * big));
-  a.width = gw * 13;
+  a.width = gw * DIG.length;
   a.height = gh;
   x.fillStyle = "#000";
   x.fillRect(0, 0, a.width, gh);
@@ -310,7 +362,7 @@ function atlas(tex, cw, ch) {
   x.textBaseline = "middle";
   x.font = `${gh * 1.02}px Dig,monospace`;
   const fit = min(1.05, (gw * 1.02) / x.measureText("0").width);
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < DIG.length; i++) {
     x.setTransform(fit, 0, 0, 1, (i + 0.5) * gw, gh * 0.54);
     x.fillText(DIG[i], 0, 0);
   }
@@ -366,7 +418,9 @@ function size() {
   Hc = Float32Array.from({ length: G.n }, R);
   K = new Uint8Array(G.n);
   Base = new Uint8Array(G.n * 4);
+  soft = new Float32Array(G.n * 3);
   settled = false;
+  lit = false;
   shownText = null;
   shown = {};
   F = new Float32Array(L2.n * 2);

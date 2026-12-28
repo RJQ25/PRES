@@ -112,7 +112,7 @@ document.addEventListener("gesturestart", (e) => e.preventDefault()); // iPhone:
 let slow = 0,
   counted = 0;
 function watchSpeed(ms) {
-  if (!settled || quality <= 2 || ms > 200) return;
+  if ((m > 0 && m < 1) || holo > 0 || quality <= 2 || ms > 200) return;
   counted++;
   if (ms > 22) slow++;
   if (counted < 90) return;

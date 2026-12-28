@@ -11,21 +11,23 @@ const WORDS = [
 const MESSAGES = [
   {
     title: "Hi Pres Lenggay <3",
-    text: `I made you this little gift, and I hope it makes you smile.
+    text: `I made you this little gift, and I hope it makes you smile. Every petal is a tiny number, placed there with you in mind.
 
-Every petal here is a number, and I put every one of them there for you.`,
+I hope you're enjoying your holidays. You deserve all the rest and happiness they bring.`,
   },
   {
-    title: "An invitation",
-    text: `I hope when you're free, we can go out.
+    title: "A little invitation",
+    text: `When you're free, and only if you'd like to, may I take you out sometime?
 
-This also serves as my invitation, so just tell me when. Ikaw na bahala sa day, ako na bahala sa rest.`,
+There's no rush and no pressure. I would just love to spend a little time with you, on any day that feels right for you.`,
   },
   {
     title: "One last thing",
-    text: `I just want you to know that I'm serious about what I feel for you.
+    text: `I want you to know that I'm serious about how I feel about you.
 
-And I'm sorry if minsan bigla na lang akong nawawala. It doesn't change how I feel about you.`,
+I'm sorry for the times I suddenly disappear. My feelings for you are still the same.
+
+Enjoy the rest of your holidays, Pres. Happy New Year!`,
   },
 ];
 

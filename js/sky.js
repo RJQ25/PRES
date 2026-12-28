@@ -59,7 +59,7 @@ function covered(x, y) {
   if (x < 0 || y < 0 || x >= W || y >= H) return false;
   const i = floor(y / G.h) * G.C + floor(x / G.w),
     j = floor(y / L2.h) * L2.C + floor(x / L2.w);
-  return Z[i] > -1e8 || L2.Q[j * 4 + 3] < 13;
+  return Z[i] > -1e8 || L2.Q[j * 4 + 3] != EMPTY;
 }
 
 function drawSky(t, dt, close) {

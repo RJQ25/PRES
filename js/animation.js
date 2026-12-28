@@ -18,7 +18,7 @@ for (let i = 0; i < N; i++) {
   Bu[i * 3] = r * cos(a);
   Bu[i * 3 + 1] = z * 1.5 + 0.4;
   Bu[i * 3 + 2] = r * sin(a);
-  Ly[i] = R() < OUTSIDE && Mt[i] != 5 ? 1 + floor(R() * LAYERS) : 0;
+  Ly[i] = R() < OUTSIDE ? 1 + floor(R() * LAYERS) : 0;
 }
 const Rot = [],
   lagTurn = new Float32Array(LAYERS + 1),
@@ -30,12 +30,11 @@ function plot(sx, sy, z, r, g, b, mt, layer) {
   const c = floor(sx / G.w),
     w = floor(sy / G.h);
   if (c < 0 || w < 0 || c >= G.C || w >= G.R) return;
-  if (mt == 5 && holo < 0.05) return;
   if (holo > 0 && !layer) {
     // the middle turns see-through
     const k = K[w * G.C + c];
-    if (mt != 5 && k && z > mix(1.9, k == 1 ? 0.3 : -0.3, holo)) return;
-    const d = mt == 5 ? 0 : holo * (1 - m) * max(0, min(1, 0.45 - z * 0.7)); // deeper = bluer and dimmer
+    if (k && z > mix(1.9, k == 1 ? 0.3 : -0.3, holo)) return;
+    const d = holo * (1 - m) * max(0, min(1, 0.45 - z * 0.7)); // deeper = bluer and dimmer
     r = mix(r, 90, d * 0.55);
     g = mix(g, 190, d * 0.55);
     b = mix(b, 255, d * 0.55);
@@ -59,11 +58,12 @@ function plot(sx, sy, z, r, g, b, mt, layer) {
   const l = (r * 0.35 + g * 0.5 + b * 0.15) / 255,
     j = i * 4,
     Q = G.Q,
-    f = mt ? max(0.6, min(1.3, 1 + z * 0.2)) : 1; // nearer = brighter
+    f = mt ? max(0.2, min(1.25, 0.84 + z * 0.5)) : max(0.72, min(1.1, 0.98 + z * 0.3)); // depth: near things bright, far ones dim
   Q[j] = min(255, r * f);
   Q[j + 1] = min(255, g * f);
   Q[j + 2] = min(255, b * f);
-  Q[j + 3] = SET[mt][min(9, floor(Math.pow(l * f, 0.8) * 11.5))];
+  // stems are made of 1s, everything else mixes all the digits
+  Q[j + 3] = NUMBERS[mt == 6 ? 1 : floor(Hc[i] * 10)];
 }
 // Work out which number lands in every cell
 function placeNumbers(t, dt, intro, cx) {
@@ -80,18 +80,20 @@ function placeNumbers(t, dt, intro, cx) {
     }
   }
   for (let i = 0; i < C * Rw; i++) Q[i * 4 + 3] = 255;
+  const sway3d = still ? 0 : 0.36 * sin(t * 0.6) * (1 - 0.8 * holo) * (1 - 0.75 * min(1, view.z - 1));
   // Outer layers follow the finger later than inner ones
   for (let k = 0; k <= LAYERS; k++) {
     const f = 1 - Math.exp(-dt * (16 - k * 2.1));
     lagTurn[k] += (turn - lagTurn[k]) * f;
     lagTilt[k] += (tilt - lagTilt[k]) * f;
-    const a1 = 0.3 + lagTurn[k],
-      a2 = 0.4 * Math.tanh(lagTurn[k]), // the portrait always faces her
+    const a1 = lagTurn[k] + sway3d, // the bouquet really turns a little while it floats
+      a2 = 0.4 * Math.tanh(lagTurn[k]) + 0.32 * sway3d, // the portrait always faces her
       b1 = lagTilt[k],
       b2 = (b1 - 0.18) * 0.5;
     Rot[k] = [cos(a1), sin(a1), cos(b1), sin(b1), cos(a2), sin(a2), cos(b2), sin(b2)];
   }
-  for (let i = 0; i < N; i++) {
+  const count = holo > 0 ? N : m == 0 ? FLOWER_POINTS : m == 1 ? FACE_POINTS : N;
+  for (let i = 0; i < count; i++) {
     const a = i * 3,
       k0 = Ly[i],
       [ca, sa, ct, st, cb2, sb, cu, su] = Rot[k0];
@@ -120,9 +122,9 @@ function placeNumbers(t, dt, intro, cx) {
         nz = An[a + 1] * st + n1 * ct,
         s = nz < 0 ? -1 : 1;
       let L = (-0.38 * nx + 0.55 * ny + 0.74 * nz) * s;
-      L = 0.5 + 0.58 * (L > 0 ? L : 0);
+      L = 0.7 + 0.4 * (L > 0 ? L : 0);
       if (Mt[i] == 2) L = 1.15;
-      if (Mt[i] == 5) L = 1.2;
+      if (Mt[i] == 6) L = 0.5; // stems stay quiet behind the flowers
       r = Ac[a] * L;
       g = Ac[a + 1] * L;
       b = Ac[a + 2] * L;
@@ -201,16 +203,21 @@ function frame(t, dt) {
     Rw = G.R;
   const intro = still ? 1 : min(1, t / 2.4),
     cx = W / 2;
-  let busy = intro < 1 || (m > 0 && m < 1) || holo > 0 || turn != 0 || tilt != 0.18 || m != settledAt;
+  let busy =
+    intro < 1 || (m > 0 && m < 1) || holo > 0 || turn != 0 || tilt != 0.18 || m != settledAt || !still;
   for (let k = 0; k <= LAYERS; k++) busy ||= abs(lagTurn[k] - turn) > 0.001 || abs(lagTilt[k] - tilt) > 0.001;
   // Nothing is changing shape: reuse the finished picture, which keeps the floating smooth
   if (settled && !busy) Q.set(Base);
   else {
     placeNumbers(t, dt, intro, cx);
+    if (holo == 0 && (m == 0 || m == 1)) softenChanges(dt);
+    else keepColours();
+    if (m > 0.8) traceOutline(G, still || m < 1 || holo > 0 ? 1 : 1 - Math.exp(-dt * 7));
     Base.set(Q);
     settled = !busy;
     settledAt = m;
-    blurLight(G);
+    if ((m > 0 && m < 1) || holo > 0 || ++lightTick % 3 == 0 || !lit) blurLight(G);
+    lit = true;
   }
   const beat8 = floor(t * 3);
   for (let i = 0; i < G.n; i++)
@@ -246,8 +253,8 @@ function frame(t, dt) {
     figure = [
       (5 * sin(t * 0.43) + 2 * m * sin(t * 0.31 + 2)) * calm,
       (11 * sin(t * 0.85) + 3 * flower * sin(t * 0.52 + 1)) * calm,
-      0.018 * sin(t * 0.61 + 2) * calm * flower,
-      0.17 * sin(t * 0.5) * calm * flower,
+      0.012 * sin(t * 0.61 + 2) * calm * flower,
+      0,
     ],
     letters = [
       3 * sin(t * 0.47 + 2) * calm,
@@ -266,20 +273,47 @@ function frame(t, dt) {
   const zoomKey = [view.x, view.y, view.z].map((n) => n.toFixed(4)).join();
   const figureKey = busy ? null : zoomKey + beat8;
   if (!figureKey || figureKey != shown.figure) {
-    const fill = mix(mix(mix(0.16, 0.42, m), mix(0.12, 0.38, m), holo), 0.13, close);
+    const fill = mix(mix(mix(0.12, 0.3, m), mix(0.1, 0.26, m), holo), 0.13, close);
     renderSheet(G, fill, 0.15 * holo * (1 - m) * (1 - close));
     shown.figure = figureKey;
   }
   if (shown.letters != zoomKey || lettersChanged) renderSheet(L2, 0.34, 0);
   shown.letters = zoomKey;
-  drawSheet(G, zoomMove(figure), stageY);
-  drawSheet(L2, zoomMove(letters), text.y);
+  const round = max(0, (m - 0.85) / 0.15) * max(0, 1 - holo * 2); // only the finished portrait has a smooth outline
+  drawSheet(G, zoomMove(figure), stageY, round, 1 - 0.5 * close);
+  drawSheet(L2, zoomMove(letters), text.y, 0, 0);
 }
 // The pictures already include the zoom, so slide them by the zoomed distance
 const zoomMove = ([x, y, tip, turned]) => [x * view.z, y * view.z, tip, turned];
 
+// Numbers fade in, out and between colours instead of popping, so the slow turning looks smooth
+function softenChanges(dt) {
+  const Q = G.Q,
+    f = still ? 1 : 1 - Math.exp(-dt * 9);
+  for (let i = 0; i < G.n; i++) {
+    const j = i * 4,
+      a = i * 3,
+      on = Q[j + 3] != EMPTY;
+    let light = 0;
+    for (let c = 0; c < 3; c++) {
+      soft[a + c] += ((on ? Q[j + c] : 0) - soft[a + c]) * f;
+      Q[j + c] = soft[a + c];
+      light += soft[a + c];
+    }
+    if (!on && light > 24) Q[j + 3] = NUMBERS[floor(Hc[i] * 10)];
+  }
+}
+// While she drags or the picture changes, just remember the colours
+function keepColours() {
+  const Q = G.Q;
+  for (let i = 0; i < G.n; i++)
+    for (let c = 0; c < 3; c++) soft[i * 3 + c] = Q[i * 4 + 3] == EMPTY ? 0 : Q[i * 4 + c];
+}
+
 // Build the big words out of numbers: solid letters with a darker side
-let lastGone = 0;
+let lastGone = 0,
+  lightTick = 0,
+  lit = false;
 function placeLetters(T, gone, cx) {
   const { Q, C, R: Rw, w: cw, h: ch } = L2,
     D = T.fs * 0.13,
