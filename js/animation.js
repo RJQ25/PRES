@@ -212,7 +212,8 @@ function frame(t, dt) {
     placeNumbers(t, dt, intro, cx);
     if (holo == 0 && (m == 0 || m == 1)) softenChanges(dt);
     else keepColours();
-    if (m > 0.8) traceOutline(G, still || m < 1 || holo > 0 ? 1 : 1 - Math.exp(-dt * 7));
+    if (m > 0.8 && (m < 1 || holo > 0 || !lit || lightTick % 2 == 0))
+      traceOutline(G, still || m < 1 || holo > 0 ? 1 : 1 - Math.exp(-dt * 14));
     Base.set(Q);
     settled = !busy;
     settledAt = m;

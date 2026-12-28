@@ -6,7 +6,7 @@ const Bp = new Float32Array(N * 3), // position of every number
 {
   const { w, h, front } = PORTRAIT,
     s = atob(front),
-    k = 3.35 / h,
+    k = 3.85 / h,
     used = [];
   // How visible each spot is: the picture melts away in a curve at the bottom and sides instead of a straight cut
   const ease = (x) => ((x = max(0, min(1, x))), x * x * (3 - 2 * x)),
@@ -14,7 +14,7 @@ const Bp = new Float32Array(N * 3), // position of every number
       const x = q % w,
         y = floor(q / w),
         side = abs((x - w * 0.52) / (w * 0.5));
-      return ease((h - 13 - 15 * side ** 2.2 - y) / 26) * ease((min(x, w - 1 - x) + 1) / 12);
+      return ease((h - 3 - 14 * side ** 2.2 - y) / 30) * ease((min(x, w - 1 - x) + 1) / 12);
     };
   for (let i = 0; i < w * h; i++) if (s.charCodeAt(i * 4 + 3) && shows(i) > 0.03) used.push(i);
   // Make eyes, brows and lips stand out: compare each spot with the area around it

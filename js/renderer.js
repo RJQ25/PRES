@@ -74,10 +74,17 @@ gl.attachShader(
   ps,
   sh(
     gl.FRAGMENT_SHADER,
-    `precision mediump float;varying vec2 u;varying vec2 e;uniform sampler2D t;uniform sampler2D outline;uniform float round;
+    `precision mediump float;varying vec2 u;varying vec2 e;uniform sampler2D t;uniform sampler2D outline;uniform float round;uniform vec3 haze;uniform vec2 low;
 void main(){
   vec3 k=texture2D(t,u).rgb;
-  if(round>0.)k*=mix(1.,smoothstep(.3,.86,texture2D(outline,e).r),round); // trims the steps into a soft curve
+  if(round>0.){
+    vec4 o=texture2D(outline,e); // r = her outline, g = the same, very blurred
+    float her=smoothstep(.3,.86,o.r); // trims the steps into a soft curve
+    k*=mix(1.,her*mix(.6,1.,smoothstep(.45,.9,o.g)),round); // numbers get quieter near the edge
+    // a haze that is strongest at the edge and fades away on both sides, so there is no line
+    float glow=mix(pow(o.g,1.4),(1.-o.g)*.75,her);
+    k+=haze*glow*round*(1.-smoothstep(low.x,low.y,e.y));
+  }
   gl_FragColor=vec4(k,1.);
 }`,
   ),
@@ -246,6 +253,7 @@ function blurLight(o) {
     gl.texParameteri(gl.TEXTURE_2D, k, v);
 }
 // The portrait's outline as a soft shape, so its edge is a smooth curve instead of steps
+const HAZE = [0.4, 0.24, 0.33]; // colour and strength of the soft light at her edges
 function traceOutline(o, ease) {
   const { C, R, n, shape, e8 } = o;
   let a = o.e1,
@@ -265,6 +273,8 @@ function traceOutline(o, ease) {
   };
   blur(4, 2);
   for (let i = 0; i < n; i++) e8[i * 4] = a[i] * 255;
+  blur(24, 10);
+  for (let i = 0; i < n; i++) e8[i * 4 + 1] = a[i] * 255;
   gl.bindTexture(gl.TEXTURE_2D, o.edge);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, C, R, 0, gl.RGBA, gl.UNSIGNED_BYTE, e8);
   for (const [k, v] of [
@@ -329,6 +339,8 @@ function drawSheet(o, move, cy, round) {
   gl.uniform3f(S("zoom"), view.x, view.y, view.z);
   gl.uniform2f(S("area"), o.C * o.w, o.R * o.h);
   gl.uniform1f(S("round"), round);
+  gl.uniform3f(S("haze"), ...HAZE);
+  gl.uniform2f(S("low"), (stageY + 0.75 * stageS) / (o.R * o.h), (stageY + 1.6 * stageS) / (o.R * o.h)); // no haze under her
   gl.uniform1i(S("outline"), 1);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, o.edge);
