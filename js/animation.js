@@ -279,9 +279,10 @@ function frame(t, dt) {
   }
   if (shown.letters != zoomKey || lettersChanged) renderSheet(L2, 0.34, 0);
   shown.letters = zoomKey;
-  const round = max(0, (m - 0.85) / 0.15) * max(0, 1 - holo * 2); // only the finished portrait has a smooth outline
-  drawSheet(G, zoomMove(figure), stageY, round, 1 - 0.5 * close);
-  drawSheet(L2, zoomMove(letters), text.y, 0, 0);
+  const round = max(0, (m - 0.85) / 0.15) * max(0, 1 - holo * 1.6); // only the finished portrait has a smooth outline
+  if (round > 0) drawAura(t, figure, round); // comes out from behind her
+  drawSheet(G, zoomMove(figure), stageY, round);
+  drawSheet(L2, zoomMove(letters), text.y, 0);
 }
 // The pictures already include the zoom, so slide them by the zoomed distance
 const zoomMove = ([x, y, tip, turned]) => [x * view.z, y * view.z, tip, turned];

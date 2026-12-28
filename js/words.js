@@ -23,11 +23,11 @@ There's no rush and no pressure. I would just love to spend a little time with y
   },
   {
     title: "One last thing",
-    text: `I want you to know that I'm serious about how I feel about you.
+    text: `I'm serious about you, and you never have to wonder if I mean it.
 
-I'm sorry for the times I suddenly disappear. My feelings for you are still the same.
+I'm sorry for the times I suddenly disappear. It was never because I stopped caring. Even when I'm quiet, you're still on my mind.
 
-Enjoy the rest of your holidays, Pres. Happy New Year!`,
+Take all the time you need. I'll be here, and I'll keep showing you how special you are to me.`,
   },
 ];
 

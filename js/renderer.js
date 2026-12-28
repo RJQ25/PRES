@@ -2,7 +2,7 @@
 
 const cv = document.getElementById("c"),
   gl = cv.getContext("webgl", { antialias: false, alpha: false });
-const DIG = "-/=1%73#80|o+24569"; // all the characters; the first ten run dim to bright
+const DIG = "-/=1%73#80|o+24569"; // all the characters
 const EMPTY = 255; // marks a cell with nothing in it
 const NUMBERS = [..."0123456789"].map((n) => DIG.indexOf(n)); // the flowers: every digit, mixed
 const sh = (t, s) => {
@@ -45,7 +45,7 @@ varying vec3 k;varying float d;varying vec4 box;uniform sampler2D t;uniform floa
 void main(){
   vec2 q=(gl_FragCoord.xy-box.xy)/(box.zw-box.xy);
   if(q.x<0.||q.y<0.||q.x>=1.||q.y>=1.)discard;
-  float a=texture2D(t,vec2((q.x+d)/18.,q.y)).r;
+  float a=texture2D(t,vec2((q.x+d)/${DIG.length}.,q.y)).r;
   gl_FragColor=vec4(k*(b+(1.-b)*a),1.);
 }`,
   ),
@@ -74,15 +74,10 @@ gl.attachShader(
   ps,
   sh(
     gl.FRAGMENT_SHADER,
-    `precision mediump float;varying vec2 u;varying vec2 e;uniform sampler2D t;uniform sampler2D outline;uniform float round;uniform vec3 rim;
+    `precision mediump float;varying vec2 u;varying vec2 e;uniform sampler2D t;uniform sampler2D outline;uniform float round;
 void main(){
   vec3 k=texture2D(t,u).rgb;
-  if(round>0.){
-    vec4 o=texture2D(outline,e); // r = close to the outline, g = further around it
-    k*=mix(1.,smoothstep(.34,.74,o.r),round);
-    float near=4.*o.r*(1.-o.r),far=4.*o.g*(1.-o.g);
-    k+=rim*round*(near*near*.3+far*.55);
-  }
+  if(round>0.)k*=mix(1.,smoothstep(.3,.86,texture2D(outline,e).r),round); // trims the steps into a soft curve
   gl_FragColor=vec4(k,1.);
 }`,
   ),
@@ -250,8 +245,7 @@ function blurLight(o) {
   ])
     gl.texParameteri(gl.TEXTURE_2D, k, v);
 }
-// The portrait's outline as a soft shape, so its edge is a smooth glowing curve instead of steps
-const RIM = [0.32, 0.2, 0.27]; // colour and strength of the glow on her outline
+// The portrait's outline as a soft shape, so its edge is a smooth curve instead of steps
 function traceOutline(o, ease) {
   const { C, R, n, shape, e8 } = o;
   let a = o.e1,
@@ -271,8 +265,6 @@ function traceOutline(o, ease) {
   };
   blur(4, 2);
   for (let i = 0; i < n; i++) e8[i * 4] = a[i] * 255;
-  blur(12, 5);
-  for (let i = 0; i < n; i++) e8[i * 4 + 1] = a[i] * 255;
   gl.bindTexture(gl.TEXTURE_2D, o.edge);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, C, R, 0, gl.RGBA, gl.UNSIGNED_BYTE, e8);
   for (const [k, v] of [
@@ -326,7 +318,7 @@ function renderSheet(o, back, wob) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, cv.width, cv.height);
 }
-function drawSheet(o, move, cy, round, glow) {
+function drawSheet(o, move, cy, round) {
   const S = (n) => gl.getUniformLocation(ps, n);
   gl.useProgram(ps);
   gl.bindTexture(gl.TEXTURE_2D, o.picture);
@@ -337,7 +329,6 @@ function drawSheet(o, move, cy, round, glow) {
   gl.uniform3f(S("zoom"), view.x, view.y, view.z);
   gl.uniform2f(S("area"), o.C * o.w, o.R * o.h);
   gl.uniform1f(S("round"), round);
-  gl.uniform3f(S("rim"), ...RIM.map((c) => c * glow));
   gl.uniform1i(S("outline"), 1);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, o.edge);
